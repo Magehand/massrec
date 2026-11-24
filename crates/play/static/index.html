@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MASSCAP Playback</title>
+<link rel="stylesheet" href="/static/common.css">
+<link rel="stylesheet" href="/static/play.css">
+</head>
+<body class="play">
+<header class="bar">
+  <span class="brand">MASSCAP</span>
+  <span class="sep">|</span>
+  <span class="brand play-brand">PLAYBACK</span>
+  <span class="sep">|</span>
+  <label class="take-pick"><span class="label">Take</span>
+    <select id="takes" aria-label="Recorded takes"><option value="">Looking for takes…</option></select>
+  </label>
+  <input id="take-path" type="text" spellcheck="false" autocomplete="off" placeholder="or a path to take.json / take folder" aria-label="Path to take.json or take folder">
+  <button id="open" class="chip">Open</button>
+  <span class="grow"></span>
+  <span id="output" class="dim mono"></span>
+  <span id="conn" class="conn">● connecting…</span>
+</header>
+
+<div id="errbar" class="errbar hidden"><span class="tag">ERROR</span><span id="errmsg"></span></div>
+
+<main class="play-main">
+  <section id="empty" class="empty">
+    <div class="label">No take open</div>
+    <p>Pick a take above, or paste the path of a <span class="mono">take.json</span> or take folder and press Open.</p>
+    <p id="roots" class="dim mono"></p>
+  </section>
+
+  <div id="loaded" class="loaded hidden">
+    <section class="transport-row">
+      <div class="clockbox">
+        <div id="clock" class="clockbig">00:00:00.0</div>
+        <div id="total" class="clocktotal">/ 00:00:00.0</div>
+      </div>
+      <div class="buttons">
+        <button id="back" class="tbtn" aria-label="Back 10 seconds" title="Back 10 s (←)">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/></svg>
+        </button>
+        <button id="toggle" class="tbtn playbtn" title="Play / pause (Space)">
+          <svg id="ico-play" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>
+          <svg id="ico-pause" class="hidden" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+          <span id="toggle-label">PLAY</span>
+        </button>
+        <button id="fwd" class="tbtn" aria-label="Forward 10 seconds" title="Forward 10 s (→)">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 17l5-5-5-5"/><path d="M6 17l5-5-5-5"/></svg>
+        </button>
+        <button id="next-marker" class="tbtn text" title="Next marker (M)">Next marker</button>
+      </div>
+      <span class="grow"></span>
+      <div id="pill" class="pill ok">Paused</div>
+    </section>
+
+    <section class="panel wave-panel">
+      <div class="panel-head">
+        <span class="label">Waveform</span>
+        <span id="wave-title" class="wave-title mono"></span>
+        <span id="wave-path" class="path-inline mono"></span>
+        <span class="grow"></span>
+        <span id="wave-state" class="dim mono"></span>
+        <button id="zoom-reset" class="chip small">Whole take</button>
+      </div>
+      <canvas id="wave" class="wave" aria-label="Waveform of the selected track. Click or drag to seek, scroll to zoom."></canvas>
+      <div class="hint">click or drag to seek · scroll to zoom · double-click for the whole take</div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><div class="label">Disk read</div><div id="st-read" class="value">—</div></div>
+      <div class="stat"><div class="label">Read-ahead</div><div id="st-ahead" class="value">—</div></div>
+      <div class="stat"><div class="label">Underruns</div><div id="st-under" class="value">0</div></div>
+      <div class="stat"><div class="label">Routing</div><div id="st-route" class="value">—</div></div>
+      <div class="stat"><div class="label">Sample rate</div><div id="st-rate" class="value">—</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="label">Tracks</span>
+        <span id="tracks-sum" class="dim mono"></span>
+        <span class="grow"></span>
+        <button id="unmute-all" class="chip small">Unmute all</button>
+      </div>
+      <div id="tracks" class="tracks"></div>
+    </section>
+
+    <div class="hint">Space play/pause · ← → 10 s (Shift: 1 s) · M next marker · Home start</div>
+  </div>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/static/play.js"></script>
+</body>
+</html>

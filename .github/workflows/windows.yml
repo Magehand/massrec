@@ -41,10 +41,11 @@ jobs:
       - name: Release build with ASIO
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
-        run: cargo build --release --workspace --features masscap-cli/asio,masscap/asio --locked
+        run: cargo build --release --workspace --features masscap-cli/asio,masscap/asio,masscap-play/asio --locked
       - uses: actions/upload-artifact@v4
         with:
           name: masscap-windows-x64
           path: |
             target/release/masscap.exe
             target/release/masscap-cli.exe
+            target/release/masscap-play.exe

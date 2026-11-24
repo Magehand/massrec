@@ -16,6 +16,7 @@ pub mod engine;
 pub mod events;
 pub mod input;
 pub mod io;
+pub mod manifest;
 pub mod meter;
 pub mod wav;
 pub mod writer;

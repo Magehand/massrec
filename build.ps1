@@ -8,5 +8,5 @@ if (-not $env:LIBCLANG_PATH) {
     foreach ($c in $candidates) { if (Test-Path "$c\libclang.dll") { $env:LIBCLANG_PATH = $c; break } }
 }
 if (-not $env:LIBCLANG_PATH) { Write-Warning "LIBCLANG_PATH not set and LLVM not found; asio-sys bindgen will fail." }
-cargo build --release --workspace --features masscap-cli/asio,masscap/asio
-Write-Host "Binaries: target\release\masscap.exe, target\release\masscap-cli.exe"
+cargo build --release --workspace --features masscap-cli/asio,masscap/asio,masscap-play/asio
+Write-Host "Binaries: target\release\masscap.exe, target\release\masscap-cli.exe, target\release\masscap-play.exe"

@@ -39,7 +39,8 @@ use crate::config::{sanitize, Config, Destination};
 use crate::events::{format_hms, Event, EventKind, StopReason};
 use crate::input::{Block, InputDevice, InputFormat};
 use crate::io::AlignedBuf;
-use crate::meter::{ChannelMeter, ChannelState, FeedState, Meters};
+use crate::manifest::{Manifest, ManifestDisk, ManifestFile};
+use crate::meter::{ChannelMeter, ChannelState, FeedState, Meters, PeakHold};
 use crate::wav::{WavSpec, HEADER_LEN};
 use crate::writer::{self, ChannelFile, WriterChannel, WriterCmd, WriterMsg, WriterParams};
 use crate::BYTES_PER_SAMPLE;
@@ -296,8 +297,7 @@ impl Drop for Engine {
 
 #[derive(Clone, Default)]
 struct MeterTrack {
-    hold_dbfs: f32,
-    hold_at: Option<Instant>,
+    hold: PeakHold,
     clips_seen: u32,
     clip_until: Option<Instant>,
     drops_seen: u64,
@@ -336,36 +336,6 @@ struct Take {
     disks: Vec<TakeDisk>,
     msg_rx: Receiver<WriterMsg>,
     markers: usize,
-}
-
-#[derive(Serialize)]
-struct Manifest<'a> {
-    take: &'a str,
-    session: &'a str,
-    start_time: String,
-    end_time: Option<String>,
-    sample_rate: u32,
-    bits_per_sample: u16,
-    channels: usize,
-    preroll_frames: u64,
-    frames: Option<u64>,
-    stop_reason: Option<String>,
-    disks: Vec<ManifestDisk>,
-    files: Vec<ManifestFile>,
-}
-#[derive(Serialize)]
-struct ManifestDisk {
-    path: String,
-    take_dir: String,
-    first_channel: usize,
-    count: usize,
-}
-#[derive(Serialize)]
-struct ManifestFile {
-    channel: usize,
-    name: String,
-    disk: String,
-    file: String,
 }
 
 struct Supervisor {
@@ -798,8 +768,8 @@ impl Supervisor {
             v
         });
         let m = Manifest {
-            take: &take.name,
-            session: &self.config.session,
+            take: take.name.clone(),
+            session: self.config.session.clone(),
             start_time: take.start_time.to_rfc3339(),
             end_time: frames.map(|_| Local::now().to_rfc3339()),
             sample_rate: self.rate(),
@@ -844,15 +814,7 @@ impl Supervisor {
             max_fill = max_fill.max(st.fill());
             let t = &mut self.meter_state[ch];
 
-            // peak hold: hold 1.5 s then decay 20 dB/s
-            if peak >= t.hold_dbfs || t.hold_at.map(|a| now.duration_since(a) > Duration::from_millis(1500)).unwrap_or(true) {
-                if peak >= t.hold_dbfs {
-                    t.hold_dbfs = peak;
-                    t.hold_at = Some(now);
-                } else {
-                    t.hold_dbfs = (t.hold_dbfs - 0.66).max(peak);
-                }
-            }
+            let hold_dbfs = t.hold.update(peak, now);
             if clips > t.clips_seen {
                 t.clips_seen = clips;
                 t.clip_until = Some(now + Duration::from_millis(1500));
@@ -877,7 +839,7 @@ impl Supervisor {
                 ChannelState::Clip
             } else if t.silent {
                 ChannelState::Silent
-            } else if t.hold_dbfs > th.hot_dbfs {
+            } else if hold_dbfs > th.hot_dbfs {
                 ChannelState::Hot
             } else {
                 ChannelState::Ok
@@ -887,7 +849,7 @@ impl Supervisor {
             }
             drops_total += dropped;
             clips_total += clips;
-            meters.push(ChannelMeter { peak_dbfs: peak, rms_dbfs: rms, hold_dbfs: t.hold_dbfs, clips_total: clips, dropped_frames_total: dropped, state });
+            meters.push(ChannelMeter { peak_dbfs: peak, rms_dbfs: rms, hold_dbfs, clips_total: clips, dropped_frames_total: dropped, state });
         }
         for e in events {
             self.emit(e);

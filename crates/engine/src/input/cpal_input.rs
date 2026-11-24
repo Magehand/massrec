@@ -28,7 +28,8 @@ pub enum HostKind {
     Asio,
 }
 
-fn host(kind: HostKind) -> Result<cpal::Host, InputError> {
+/// The cpal host for `kind`. Shared with the playback companion's output side.
+pub fn host(kind: HostKind) -> Result<cpal::Host, InputError> {
     match kind {
         HostKind::System => Ok(cpal::default_host()),
         HostKind::Asio => {
@@ -49,7 +50,13 @@ pub fn list_devices(kind: HostKind) -> Vec<String> {
     host.input_devices().map(|it| it.filter_map(|d| device_name(&d)).collect()).unwrap_or_default()
 }
 
-fn device_name(d: &cpal::Device) -> Option<String> {
+/// Names of output devices on the given host (empty when unsupported).
+pub fn list_output_devices(kind: HostKind) -> Vec<String> {
+    let Ok(host) = host(kind) else { return vec![] };
+    host.output_devices().map(|it| it.filter_map(|d| device_name(&d)).collect()).unwrap_or_default()
+}
+
+pub fn device_name(d: &cpal::Device) -> Option<String> {
     d.description().ok().map(|desc| desc.name().to_string())
 }
 

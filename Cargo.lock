@@ -898,6 +898,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "masscap-play"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "cpal",
+ "env_logger",
+ "log",
+ "masscap-engine",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+]
+
+[[package]]
 name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

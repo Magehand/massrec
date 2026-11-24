@@ -59,6 +59,31 @@ impl FeedState {
     }
 }
 
+/// Display peak hold: holds a new peak for 1.5 s, then falls 20 dB/s (fed at 30 Hz).
+#[derive(Clone, Copy, Debug)]
+pub struct PeakHold {
+    pub dbfs: f32,
+    at: Option<std::time::Instant>,
+}
+
+impl Default for PeakHold {
+    fn default() -> Self {
+        Self { dbfs: -144.0, at: None }
+    }
+}
+
+impl PeakHold {
+    pub fn update(&mut self, peak: f32, now: std::time::Instant) -> f32 {
+        if peak >= self.dbfs {
+            self.dbfs = peak;
+            self.at = Some(now);
+        } else if self.at.map(|a| now.duration_since(a) > std::time::Duration::from_millis(1500)).unwrap_or(true) {
+            self.dbfs = (self.dbfs - 0.66).max(peak);
+        }
+        self.dbfs
+    }
+}
+
 pub fn dbfs(v: f64) -> f32 {
     if v <= 0.0 {
         -144.0

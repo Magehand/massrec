@@ -17,6 +17,7 @@ Windows but has not yet been exercised against a real card. See
 crates/engine   recorder core: input, rings, assignment, RF64 writers, take lifecycle
 crates/cli      masscap-cli: disk-test, record, disks, list-devices, init
 crates/web      masscap: the recorder with its web console (simple + advanced pages)
+crates/play     masscap-play: playback companion, every track of a take to a multichannel output
 docs/           architecture and viability assessment
 ```
 
@@ -77,6 +78,39 @@ at 10 Hz), `POST /api/record/start`, `/api/record/stop`, `/api/marker`
 
 Take folders: `<disk>\<session>\<YYYY-MM-DD_HHMMSS>\chNNN_<Name>.wav` with
 `markers.txt`, `events.txt` and `take.json` on every disk that took part.
+
+## Playback
+
+`masscap-play` plays every track of a recorded take at once, track N to output
+N (for a virtual soundcheck over Dante, say), with one track drawn as a
+waveform to seek on. It is read-only on take folders and is not a mixer: no
+gain or pan, just mute per track and an output offset. Like the recorder it
+follows the device sample rate and refuses a take recorded at another rate.
+
+```
+cargo run --release -p masscap-play -- --root /Volumes/A/MASSCAP --root /Volumes/B/MASSCAP \
+    --device "Dante Virtual Soundcard"
+# then open http://localhost:8081/
+```
+
+Without `--root` it searches the destinations in `masscap.toml`. Other options:
+`--take path` opens a take at start, `--offset K` plays track N on output N+K,
+`--buffer SECONDS` sets the read-ahead (default 2), `--asio` uses the ASIO host,
+`--null` plays into nothing (no device needed), `--list-devices` lists outputs,
+`--bind` defaults to `0.0.0.0:8081` so it can run beside the recorder. Like the
+recorder console it has no authentication.
+
+In the console: pick a take, click a track to show its waveform, click or drag
+on the waveform to seek, scroll to zoom. Space plays and pauses, ←/→ jump 10 s
+(Shift: 1 s), M goes to the next marker from `markers.txt`. A take is found
+through its `take.json`; files are looked for in the folders the manifest
+records and then beside the `take.json` that was opened, so a take copied
+into one folder plays too. Unreadable files play silence and are marked.
+
+API: `GET /api/status` (or `/api/status/stream`, SSE at 10 Hz), `GET /api/takes`,
+`POST /api/open` (`{"path"}`), `/api/play`, `/api/pause`, `/api/seek`
+(`{"frame", "play"?}`), `/api/select` (`{"track"}`), `/api/mute`
+(`{"track","on"}`), `/api/close`, and `GET /api/peaks?track=&from=&to=&px=`.
 
 ## Licence
 

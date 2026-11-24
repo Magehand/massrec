@@ -148,6 +148,39 @@ between D's last successful write and the end frame; everything else is
 contiguous across the two take folders. Take names are made unique with a
 `-2` suffix when the restart lands in the same second.
 
+### Playback companion (`crates/play`)
+
+`masscap-play` runs the data path backwards with the same parts:
+
+```
+ reader thread per disk ──push_bytes──▶ ring per track ──read──▶ output callback
+ (buffered reads, ≤ 1 MB)               (cache::ring)            unpack 24-bit, route track N → out N+offset
+```
+
+Readers keep every ring at least 2 s full (3 s capacity; 300 tracks at 96 kHz
+is about 260 MB of rings and 86 MB/s of reads). The callback either takes a
+whole block from every ring or, if any ring is short, plays silence on all of
+them and counts an underrun: a stall keeps the tracks aligned where a
+per-track short read would not.
+
+Seeking keeps the SPSC rule that only the consumer moves the read cursor. The
+control side sets SEEKING and bumps a generation; each reader stops pushing
+and acknowledges; the callback, once all have, empties every ring and
+acknowledges; readers reposition their files at `4096 + frame × 3`, prefill
+0.5 s and report ready; playback resumes. On an SSD a seek takes a few
+milliseconds. The callback leaves the end-of-take pause to a compare-and-swap
+from PLAYING, so it cannot overwrite a SEEKING set during its block.
+
+The waveform track is read once more on its own file handle into min/max per
+256 frames (about 22 MB for 4 h at 96 kHz, in memory only); every zoom level
+is a reduction of that. Meters reuse `meter::Meters` and the shared
+`PeakHold`. The take is found through `take.json` (`manifest.rs`, now shared
+by recorder and player); files are looked for in the recorded take folders,
+then beside the `take.json` that was opened.
+
+Not yet: following a failover continuation take (`-2`) as one timeline, a
+routing matrix, more than one ASIO driver.
+
 ## 4. Hardware and driver facts (September 2026)
 
 * Audinate's own **Dante PCIe-R** and the **Yamaha AIC128-D** receive 128

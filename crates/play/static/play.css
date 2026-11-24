@@ -1,0 +1,56 @@
+/* MASSCAP playback console; tokens come from the recorder's common.css. */
+.play-brand { color: var(--green-text); }
+.take-pick { display: flex; align-items: center; gap: 6px; }
+select { background: var(--panel-dark); border: 1px solid var(--chip-border); border-radius: 3px; padding: 4px 8px; font: 12px var(--mono); color: var(--text-soft); max-width: 46vw; }
+select:focus { outline: none; border-color: var(--green); }
+#take-path { width: 300px; max-width: 60vw; }
+.label { color: var(--text-dim); }
+
+.errbar { display: flex; align-items: center; gap: 12px; padding: 7px 16px; background: var(--fault-bg); border-bottom: 1px solid var(--fault-border); color: var(--fault-soft); flex-wrap: wrap; }
+.errbar .tag { font: 700 10px var(--mono); letter-spacing: .14em; color: var(--fault-text); border: 1px solid var(--fault-border); padding: 2px 8px; border-radius: 3px; }
+
+.play-main { max-width: 1440px; margin: 0 auto; padding: 18px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
+.loaded { display: flex; flex-direction: column; gap: 14px; }
+.empty { margin: 48px auto; max-width: 560px; text-align: center; padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+
+.transport-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.clockbox { display: flex; align-items: baseline; gap: 12px; }
+.clockbig { font: 700 clamp(36px, 6vw, 56px)/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.clocktotal { font: 14px var(--mono); color: var(--text-dim); }
+.buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tbtn { min-width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--chip); border: 1px solid var(--chip-border); border-radius: 4px; color: var(--text-mid); cursor: pointer; padding: 0 12px; }
+.tbtn:hover:not(:disabled) { background: var(--chip-hover); color: var(--text); }
+.tbtn:disabled { opacity: .45; cursor: default; }
+.tbtn.text { padding: 0 14px; }
+.playbtn { padding: 0 20px; font-weight: 600; letter-spacing: .14em; }
+.playbtn.playing { background: var(--rec-bg); border-color: var(--rec-border); color: var(--green-text); }
+
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.panel-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wave-title { font-weight: 700; font-size: 14px; color: var(--text-mid); }
+.path-inline { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 50%; }
+.chip.small { padding: 3px 9px; font-size: 12px; }
+.wave { display: block; width: 100%; height: 240px; background: var(--panel-dark); border: 1px solid var(--border); border-radius: 3px; cursor: crosshair; touch-action: none; }
+.play .hint { color: var(--text-faint); font-size: 11px; }
+
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.stats .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; }
+.stats .value { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
+.stats .value.ok { color: var(--green-text); }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; max-height: 52vh; overflow-y: auto; }
+.trk { display: flex; align-items: stretch; background: var(--cell); border: 1px solid var(--cell-border); border-radius: 3px; min-height: 38px; }
+.trk.sel { background: var(--cell-sel); border-color: var(--green); }
+.trk.bad { opacity: .6; }
+.trk .main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; background: none; border: 0; cursor: pointer; text-align: left; }
+.trk .num { font: 700 12px var(--mono); color: var(--text-mid); width: 32px; flex: none; }
+.trk .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-soft); }
+.trk .meter { width: 64px; height: 6px; background: var(--seg-off); border-radius: 1px; overflow: hidden; flex: none; }
+.trk .meter i { display: block; height: 100%; width: 0; background: var(--green-meter); }
+.trk .meter i.hot { background: var(--hot); }
+.trk .out { font: 11px var(--mono); color: var(--text-dim); width: 44px; text-align: right; flex: none; }
+.trk .mute { flex: none; width: 36px; background: none; border: 0; border-left: 1px solid var(--cell-border); color: var(--text-dim); cursor: pointer; font: 700 11px var(--mono); }
+.trk .mute:hover { color: var(--text); }
+.trk .mute[aria-pressed="true"] { background: var(--hot-bg); color: var(--hot-text); }
+.trk.muted .name { color: var(--text-faint); text-decoration: line-through; }
