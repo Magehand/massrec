@@ -8,5 +8,11 @@ if (-not $env:LIBCLANG_PATH) {
     foreach ($c in $candidates) { if (Test-Path "$c\libclang.dll") { $env:LIBCLANG_PATH = $c; break } }
 }
 if (-not $env:LIBCLANG_PATH) { Write-Warning "LIBCLANG_PATH not set and LLVM not found; asio-sys bindgen will fail." }
+# ASIO SDK 2.3.5 includes headers by path from the SDK root ("host/pc/asiolist.h"),
+# but asio-sys 0.4 only adds host, common and host/pc: add the root for cl and bindgen.
+# asio-sys uses CPAL_ASIO_DIR, else downloads to %TEMP%\asio_sdk.
+$sdk = if ($env:CPAL_ASIO_DIR) { $env:CPAL_ASIO_DIR } else { Join-Path ([IO.Path]::GetTempPath()) "asio_sdk" }
+$env:CL = "/I`"$sdk`" $env:CL"
+$env:BINDGEN_EXTRA_CLANG_ARGS = "`"-I$sdk`" $env:BINDGEN_EXTRA_CLANG_ARGS"
 cargo build --release --workspace --features masscap-cli/asio,masscap/asio,masscap-play/asio
 Write-Host "Binaries: target\release\masscap.exe, target\release\masscap-cli.exe, target\release\masscap-play.exe"

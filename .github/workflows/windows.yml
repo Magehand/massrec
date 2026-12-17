@@ -38,6 +38,10 @@ jobs:
           $sdk = $h.Directory.Parent.FullName
           if (-not (Test-Path "$sdk\host\asiodrivers.h")) { throw "asiodrivers.h missing under $sdk" }
           "CPAL_ASIO_DIR=$sdk" >> $env:GITHUB_ENV
+          # SDK 2.3.5 includes headers by path from the SDK root ("host/pc/asiolist.h"),
+          # but asio-sys 0.4 only adds host, common and host/pc: add the root for cl and bindgen.
+          "CL=/I`"$sdk`"" >> $env:GITHUB_ENV
+          "BINDGEN_EXTRA_CLANG_ARGS=`"-I$sdk`"" >> $env:GITHUB_ENV
       - name: Release build with ASIO
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
