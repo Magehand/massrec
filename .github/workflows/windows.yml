@@ -41,7 +41,9 @@ jobs:
           # SDK 2.3.5 includes headers by path from the SDK root ("host/pc/asiolist.h"),
           # but asio-sys 0.4 only adds host, common and host/pc: add the root for cl and bindgen.
           "CL=/I`"$sdk`"" >> $env:GITHUB_ENV
-          "BINDGEN_EXTRA_CLANG_ARGS=`"-I$sdk`"" >> $env:GITHUB_ENV
+          # The runner's MSVC STL rejects a libclang older than its own minimum; bindgen
+          # only reads declarations, so let it through.
+          "BINDGEN_EXTRA_CLANG_ARGS=`"-I$sdk`" -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" >> $env:GITHUB_ENV
       - name: Release build with ASIO
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin

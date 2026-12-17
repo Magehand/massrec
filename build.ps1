@@ -13,6 +13,7 @@ if (-not $env:LIBCLANG_PATH) { Write-Warning "LIBCLANG_PATH not set and LLVM not
 # asio-sys uses CPAL_ASIO_DIR, else downloads to %TEMP%\asio_sdk.
 $sdk = if ($env:CPAL_ASIO_DIR) { $env:CPAL_ASIO_DIR } else { Join-Path ([IO.Path]::GetTempPath()) "asio_sdk" }
 $env:CL = "/I`"$sdk`" $env:CL"
-$env:BINDGEN_EXTRA_CLANG_ARGS = "`"-I$sdk`" $env:BINDGEN_EXTRA_CLANG_ARGS"
+# A newer MSVC STL rejects an older libclang; bindgen only reads declarations.
+$env:BINDGEN_EXTRA_CLANG_ARGS = "`"-I$sdk`" -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH $env:BINDGEN_EXTRA_CLANG_ARGS"
 cargo build --release --workspace --features masscap-cli/asio,masscap/asio,masscap-play/asio
 Write-Host "Binaries: target\release\masscap.exe, target\release\masscap-cli.exe, target\release\masscap-play.exe"
