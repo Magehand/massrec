@@ -9,6 +9,7 @@ use std::sync::Arc;
 use parking_lot::{Mutex, RwLock};
 use serde_json::{json, Value};
 
+use crate::audio_thread::AudioThread;
 use crate::output::{Output, OutputChoice, OutputInfo, Running};
 use crate::peaks::Peaks;
 use crate::player::{Buffering, Player};
@@ -46,6 +47,8 @@ pub struct App {
     roots: RwLock<Vec<PathBuf>>,
     /// Bumped whenever the take, output or track list changes, so streams resend it.
     pub info_version: AtomicU64,
+    /// Opens and closes the output device (see `audio_thread`).
+    audio: AudioThread,
 }
 
 impl App {
@@ -61,6 +64,7 @@ impl App {
             peaks: Mutex::new(Vec::new()),
             error: RwLock::new(None),
             info_version: AtomicU64::new(1),
+            audio: AudioThread::spawn(),
         }
     }
 
@@ -79,7 +83,12 @@ impl App {
     ///
     /// A folder without a `take.json` is searched for takes below it and added to
     /// the searched folders; when it holds exactly one take, that take is opened.
-    pub fn open(&self, path: &Path) -> Result<Opened, String> {
+    pub fn open(self: &Arc<Self>, path: &Path) -> Result<Opened, String> {
+        let (me, path) = (self.clone(), path.to_path_buf());
+        self.audio.call(move || me.open_here(&path))?
+    }
+
+    fn open_here(&self, path: &Path) -> Result<Opened, String> {
         let _g = self.open_lock.lock();
         let r = self.open_path(path);
         self.info_version.fetch_add(1, Ordering::Relaxed);
@@ -149,10 +158,13 @@ impl App {
         self.peaks.lock().clear();
     }
 
-    pub fn close(&self) {
-        let _g = self.open_lock.lock();
-        self.close_locked();
-        self.info_version.fetch_add(1, Ordering::Relaxed);
+    pub fn close(self: &Arc<Self>) {
+        let me = self.clone();
+        let _ = self.audio.call(move || {
+            let _g = me.open_lock.lock();
+            me.close_locked();
+            me.info_version.fetch_add(1, Ordering::Relaxed);
+        });
     }
 
     pub fn select(&self, track: usize) -> Result<(), String> {
@@ -248,7 +260,7 @@ impl App {
         })
     }
 
-    pub fn shutdown(&self) {
+    pub fn shutdown(self: &Arc<Self>) {
         self.close();
     }
 }

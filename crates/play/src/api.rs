@@ -33,7 +33,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/status/stream", get(status_stream))
         .route("/api/takes", get(takes))
         .route("/api/open", post(open))
-        .route("/api/close", post(|State(a): St| async move { a.close(); StatusCode::NO_CONTENT }))
+        .route("/api/close", post(close))
         .route("/api/play", post(play))
         .route("/api/pause", post(pause))
         .route("/api/seek", post(seek))
@@ -138,6 +138,14 @@ async fn open(State(a): St, b: Bytes) -> Response {
         Ok(Err(m)) => (StatusCode::CONFLICT, m).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
+}
+
+async fn close(State(a): St) -> Response {
+    blocking(move || {
+        a.close();
+        Ok(())
+    })
+    .await
 }
 
 async fn play(State(a): St) -> Response {

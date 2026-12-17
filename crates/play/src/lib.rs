@@ -8,6 +8,7 @@
 
 pub mod api;
 pub mod app;
+pub mod audio_thread;
 pub mod output;
 pub mod peaks;
 pub mod player;
