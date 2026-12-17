@@ -26,6 +26,13 @@ pub struct Settings {
     pub roots: Vec<PathBuf>,
 }
 
+/// What `/api/open` did with a path.
+pub enum Opened {
+    Take,
+    /// A folder without a `take.json`: it is now searched, and holds this many takes.
+    Folder(usize),
+}
+
 pub struct App {
     pub settings: Settings,
     open_lock: Mutex<()>,
@@ -35,6 +42,8 @@ pub struct App {
     selected: AtomicUsize,
     peaks: Mutex<Vec<Arc<Peaks>>>,
     error: RwLock<Option<String>>,
+    /// Folders searched for takes: the configured roots plus folders opened since.
+    roots: RwLock<Vec<PathBuf>>,
     /// Bumped whenever the take, output or track list changes, so streams resend it.
     pub info_version: AtomicU64,
 }
@@ -42,6 +51,7 @@ pub struct App {
 impl App {
     pub fn new(settings: Settings) -> Self {
         Self {
+            roots: RwLock::new(settings.roots.clone()),
             settings,
             open_lock: Mutex::new(()),
             running: Mutex::new(None),
@@ -66,14 +76,38 @@ impl App {
     }
 
     /// Open a take (its `take.json` or folder) and park it at the start, paused.
-    pub fn open(&self, path: &Path) -> Result<(), String> {
+    ///
+    /// A folder without a `take.json` is searched for takes below it and added to
+    /// the searched folders; when it holds exactly one take, that take is opened.
+    pub fn open(&self, path: &Path) -> Result<Opened, String> {
         let _g = self.open_lock.lock();
-        let r = self.open_locked(path);
+        let r = self.open_path(path);
         self.info_version.fetch_add(1, Ordering::Relaxed);
-        if let Err(e) = &r {
-            self.set_error(Some(e.clone()));
+        match &r {
+            Ok(_) => self.set_error(None),
+            Err(e) => self.set_error(Some(e.clone())),
         }
         r
+    }
+
+    fn open_path(&self, path: &Path) -> Result<Opened, String> {
+        if !path.is_dir() || path.join("take.json").is_file() {
+            return self.open_locked(path).map(|()| Opened::Take);
+        }
+        let found = find_takes(&[path.to_path_buf()]);
+        if found.is_empty() {
+            return Err(format!("no take.json in {} or the folders below it", path.display()));
+        }
+        {
+            let mut roots = self.roots.write();
+            if !roots.iter().any(|r| r == path) {
+                roots.push(path.to_path_buf());
+            }
+        }
+        if let [only] = found.as_slice() {
+            return self.open_locked(only).map(|()| Opened::Take);
+        }
+        Ok(Opened::Folder(found.len()))
     }
 
     fn open_locked(&self, path: &Path) -> Result<(), String> {
@@ -155,7 +189,7 @@ impl App {
     }
 
     pub fn takes(&self) -> Vec<Value> {
-        find_takes(&self.settings.roots)
+        find_takes(&self.roots.read())
             .into_iter()
             .filter_map(|p| {
                 let m = masscap_engine::manifest::Manifest::load(&p).ok()?;
@@ -168,7 +202,7 @@ impl App {
     /// Rarely changing facts about the open take and output.
     pub fn info(&self) -> Value {
         let Some(p) = self.player() else {
-            return json!({ "open": false, "roots": self.settings.roots });
+            return json!({ "open": false, "roots": *self.roots.read() });
         };
         let t = &p.take;
         let out = self.out_info.read().clone();
@@ -185,7 +219,7 @@ impl App {
             "disks": t.disk_groups.len(),
             "offset": self.settings.offset,
             "output": out.map(|o| json!({ "name": o.name, "channels": o.channels, "sample_rate": o.sample_rate })),
-            "roots": self.settings.roots,
+            "roots": *self.roots.read(),
         })
     }
 

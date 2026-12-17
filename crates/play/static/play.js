@@ -81,7 +81,23 @@
   async function openTake(path) {
     if (!path) return;
     setText("wave-state", "opening…");
-    if (await post("/api/open", { path })) $("take-path").value = "";
+    try {
+      const r = await fetch("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
+      if (!r.ok) {
+        toast((await r.text()) || r.statusText, true);
+        return;
+      }
+      $("take-path").value = "";
+      const res = await r.json().catch(() => ({}));
+      await loadTakes();
+      if (res.opened === false) {
+        // A folder of takes: it is searched from now on; let the operator pick one.
+        toast(`Found ${res.takes} takes in ${path}`);
+        $("takes").focus();
+      }
+    } catch (e) {
+      toast(String(e), true);
+    }
   }
 
   // ---- status stream ---------------------------------------------------------------

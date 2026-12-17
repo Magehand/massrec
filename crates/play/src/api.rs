@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use tokio_stream::wrappers::IntervalStream;
 use tokio_stream::{Stream, StreamExt};
 
-use crate::app::App;
+use crate::app::{App, Opened};
 
 type St = State<Arc<App>>;
 
@@ -131,7 +131,13 @@ async fn open(State(a): St, b: Bytes) -> Response {
     if body.path.trim().is_empty() {
         return (StatusCode::BAD_REQUEST, "path is required").into_response();
     }
-    blocking(move || a.open(&PathBuf::from(body.path.trim()))).await
+    let path = PathBuf::from(body.path.trim());
+    match tokio::task::spawn_blocking(move || a.open(&path)).await {
+        Ok(Ok(Opened::Take)) => Json(json!({ "opened": true })).into_response(),
+        Ok(Ok(Opened::Folder(n))) => Json(json!({ "opened": false, "takes": n })).into_response(),
+        Ok(Err(m)) => (StatusCode::CONFLICT, m).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
 }
 
 async fn play(State(a): St) -> Response {
