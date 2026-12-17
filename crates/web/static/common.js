@@ -7,6 +7,9 @@ const MC = (() => {
   let names = [];
   let paths = [];
   let armedAt = 0; // stop needs a second press within 2 s
+  // A start or stop sent but not yet seen in the status stream: the engine may be
+  // busy (finalizing files) before it acts, so show it at once instead of waiting.
+  let pending = null; // { want: "Recording" | "Idle", at, timeout }
   const listeners = [];
 
   // ---- formatting ---------------------------------------------------------
@@ -73,18 +76,27 @@ const MC = (() => {
   const recording = () => status?.state === "Recording";
   const armed = () => armedAt && Date.now() - armedAt < 2000;
 
+  function send(want, path, timeout) {
+    const p = { want, at: Date.now(), timeout, err: status?.last_error ?? null };
+    pending = p;
+    api("POST", path).catch(() => {
+      if (pending === p) pending = null;
+      render();
+    });
+  }
+
   function toggleRecord() {
-    if (!status) return;
+    if (!status || pending) return;
     if (recording()) {
       if (armed()) {
         armedAt = 0;
-        api("POST", "/api/record/stop").catch(() => {});
+        send("Idle", "/api/record/stop", 120000); // the engine waits up to 90 s for writers
       } else {
         armedAt = Date.now();
       }
     } else {
       armedAt = 0;
-      api("POST", "/api/record/start").catch(() => {});
+      send("Recording", "/api/record/start", 15000);
     }
     render();
   }
@@ -104,6 +116,11 @@ const MC = (() => {
   function render() {
     const s = status;
     if (!s) return;
+    if (pending && s.state === pending.want) pending = null;
+    if (pending && s.last_error && s.last_error !== pending.err) {
+      toast(s.last_error, true); // the engine gave up on the start (or stop)
+      pending = null;
+    }
     const rec = recording();
     document.body.classList.toggle("is-recording", rec);
 
@@ -122,8 +139,10 @@ const MC = (() => {
     if (btn) {
       btn.classList.toggle("recording", rec);
       btn.classList.toggle("armed", rec && !!armed());
-      btn.disabled = !!failed || (!rec && !!s.not_ready);
-      setText("rec-label", rec ? (armed() ? "PRESS AGAIN" : "STOP") : "RECORD");
+      btn.classList.toggle("pending", !!pending);
+      btn.setAttribute("aria-busy", pending ? "true" : "false");
+      btn.disabled = !!failed || (!rec && !pending && !!s.not_ready);
+      setText("rec-label", pending ? (pending.want === "Recording" ? "STARTING…" : "STOPPING…") : rec ? (armed() ? "PRESS AGAIN" : "STOP") : "RECORD");
       btn.title = !rec && s.not_ready ? "Cannot record: " + s.not_ready : rec ? "Press twice (or Ctrl+R twice) within 2 s to stop" : "Start recording (Ctrl+R)";
     }
     const mk = $("mark");
@@ -216,6 +235,11 @@ const MC = (() => {
     setInterval(() => {
       if (armedAt && !armed()) {
         armedAt = 0;
+        render();
+      }
+      if (pending && Date.now() - pending.at > pending.timeout) {
+        toast(pending.want === "Recording" ? "Recording did not start" : "Recorder is still finishing the take", true);
+        pending = null;
         render();
       }
     }, 250);

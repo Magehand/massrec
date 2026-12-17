@@ -55,6 +55,8 @@ kbd { font: 10px var(--mono); color: var(--label); border: 1px solid var(--chip-
 .rec.recording .dot { background: var(--red-dot); animation: pulse 1.4s ease-in-out infinite; }
 .rec.armed { background: #5a1d17; color: #fff; }
 .rec:disabled { opacity: .45; cursor: default; }
+.rec.pending { background: #4a3a12; border-color: #8a6d1e; color: #f3d27a; cursor: progress; }
+.rec.pending .dot { background: #f3b52a; animation: pulse .5s ease-in-out infinite; }
 .rec:hover:not(:disabled) { filter: brightness(1.25); }
 @keyframes pulse { 50% { opacity: .2; } }
 
